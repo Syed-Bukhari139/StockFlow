@@ -23,6 +23,10 @@ app.use("/api/orders", require("./routes/orders"));
 // Dashboard analytics routes
 app.use("/api/dashboard", require("./routes/dashboard"));
 
+// Audit logs routes
+app.use("/api/audit-logs", require("./routes/auditLogs"));
+
+
 const PORT = process.env.PORT || 5000;
 
 app.get("/", (req, res) => {
