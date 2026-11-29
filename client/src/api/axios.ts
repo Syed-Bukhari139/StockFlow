@@ -2,8 +2,10 @@ import axios from "axios";
 
 // Central Axios configuration for StockFlow API
 const api = axios.create({
-  // Backend server API base URL
-  baseURL: "http://localhost:5000/api",
+  // Read API URL from environment variable.
+  // Use localhost as the fallback for local development.
+  baseURL:
+    import.meta.env.VITE_API_BASE_URL || "http://localhost:5000/api",
 
   // Default request headers
   headers: {
