@@ -23,6 +23,7 @@ import {
 
 import Login from "./pages/Login";
 import Products from "./pages/Products";
+import StockManagement from "./pages/StockManagement";
 
 import {
   getDashboardSummary,
@@ -312,6 +313,8 @@ function App() {
       <main className="min-w-0 flex-1 p-5 md:p-8">
         {activePage === "Products" ? (
           <Products userRole={user?.role ?? "staff"} />
+      ) : activePage === "Stock Management" ? (
+        <StockManagement userRole={user?.role ?? "staff"} />
       ) : (
         <>
         {/* Top header with page title, search and user information. */}
