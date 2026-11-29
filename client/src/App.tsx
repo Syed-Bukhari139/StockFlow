@@ -1,3 +1,7 @@
+
+import { useEffect, useState } from "react";
+import axios from "axios";
+
 import {
   LayoutDashboard,
   Package,
@@ -6,52 +10,55 @@ import {
   ShoppingCart,
   ClipboardList,
   TrendingUp,
-  TrendingDown,
   AlertTriangle,
   Bell,
   Search,
   ArrowUpRight,
   MoreHorizontal,
+  Activity,
+  Wallet,
+  RefreshCw,
+  LogOut,
 } from "lucide-react";
 
-// Temporary dashboard statistics.
-// Later, these values will come from the dashboard API.
-const stats = [
-  {
-    title: "Total Products",
-    value: "248",
-    change: "+12 this month",
-    trend: "up",
-    icon: Package,
-    iconStyle: "bg-blue-100 text-blue-600",
-  },
-  {
-    title: "Total Orders",
-    value: "1,284",
-    change: "+8.2% this month",
-    trend: "up",
-    icon: ShoppingCart,
-    iconStyle: "bg-purple-100 text-purple-600",
-  },
-  {
-    title: "Total Customers",
-    value: "356",
-    change: "+5.4% this month",
-    trend: "up",
-    icon: Users,
-    iconStyle: "bg-emerald-100 text-emerald-600",
-  },
-  {
-    title: "Low Stock Items",
-    value: "12",
-    change: "Needs attention",
-    trend: "down",
-    icon: AlertTriangle,
-    iconStyle: "bg-amber-100 text-amber-600",
-  },
-];
+import Login from "./pages/Login";
 
-// Sidebar navigation items and their icons.
+import {
+  getDashboardSummary,
+  getRecentOrders,
+  getRecentStockMovements,
+  getMonthlySales,
+  getLowStockProducts,
+} from "./services/dashboardService";
+
+import type {
+  DashboardSummary,
+  RecentOrder,
+  RecentStockMovement,
+  MonthlySale,
+  LowStockProduct,
+} from "./services/dashboardService";
+
+// User information returned by the login API.
+interface User {
+  id: number;
+  company_id: number;
+  name: string;
+  email: string;
+  role: string;
+}
+
+// Safely retrieve the logged-in user from localStorage.
+function getStoredUser(): User | null {
+  try {
+    const storedUser = localStorage.getItem("user");
+    return storedUser ? (JSON.parse(storedUser) as User) : null;
+  } catch {
+    return null;
+  }
+}
+
+// Sidebar navigation items.
 const navigation = [
   { title: "Dashboard", icon: LayoutDashboard },
   { title: "Products", icon: Package },
@@ -61,78 +68,202 @@ const navigation = [
   { title: "Audit Logs", icon: ClipboardList },
 ];
 
-// Temporary recent orders for the dashboard table.
-const recentOrders = [
-  {
-    id: "ORD-1024",
-    customer: "John Smith",
-    date: "28 Nov 2026",
-    amount: "£245.00",
-    status: "Completed",
-  },
-  {
-    id: "ORD-1023",
-    customer: "Sarah Johnson",
-    date: "28 Nov 2026",
-    amount: "£189.50",
-    status: "Processing",
-  },
-  {
-    id: "ORD-1022",
-    customer: "Michael Brown",
-    date: "27 Nov 2026",
-    amount: "£420.00",
-    status: "Pending",
-  },
-  {
-    id: "ORD-1021",
-    customer: "Emily Wilson",
-    date: "27 Nov 2026",
-    amount: "£95.00",
-    status: "Completed",
-  },
-  {
-    id: "ORD-1020",
-    customer: "David Taylor",
-    date: "26 Nov 2026",
-    amount: "£310.00",
-    status: "Cancelled",
-  },
-];
+// Format currency values as GBP.
+function formatCurrency(value: number | string) {
+  return Number(value || 0).toLocaleString("en-GB", {
+    style: "currency",
+    currency: "GBP",
+  });
+}
 
-// Temporary low-stock products.
-// These will later be loaded from the stock API.
-const lowStockProducts = [
-  { name: "Wireless Mouse", sku: "WM-001", stock: 3, threshold: 10 },
-  { name: "Mechanical Keyboard", sku: "MK-002", stock: 5, threshold: 15 },
-  { name: "USB-C Hub", sku: "UH-003", stock: 2, threshold: 8 },
-  { name: "Laptop Stand", sku: "LS-004", stock: 4, threshold: 10 },
-];
+// Format dates for dashboard tables.
+function formatDate(value: string) {
+  const date = new Date(value);
 
-// Reusable status badge with a different style for each order status.
+  if (Number.isNaN(date.getTime())) {
+    return value;
+  }
+
+  return date.toLocaleDateString("en-GB", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+}
+
+// Convert API order statuses into readable labels.
+function formatStatus(status: string) {
+  return status.charAt(0).toUpperCase() + status.slice(1).toLowerCase();
+}
+
+// Reusable status badge for orders.
 function StatusBadge({ status }: { status: string }) {
   const styles: Record<string, string> = {
-    Completed: "bg-emerald-100 text-emerald-700",
-    Processing: "bg-blue-100 text-blue-700",
-    Pending: "bg-amber-100 text-amber-700",
-    Cancelled: "bg-red-100 text-red-700",
+    completed: "bg-emerald-100 text-emerald-700",
+    processing: "bg-blue-100 text-blue-700",
+    pending: "bg-amber-100 text-amber-700",
+    cancelled: "bg-red-100 text-red-700",
   };
 
   return (
     <span
       className={`rounded-full px-3 py-1 text-xs font-semibold ${
-        styles[status] || "bg-slate-100 text-slate-600"
+        styles[status.toLowerCase()] || "bg-slate-100 text-slate-600"
       }`}
     >
-      {status}
+      {formatStatus(status)}
     </span>
   );
 }
 
 function App() {
+  // Check whether a JWT token already exists.
+  const [isAuthenticated, setIsAuthenticated] = useState(
+    () => Boolean(localStorage.getItem("token")),
+  );
+
+  // Store the logged-in user's information.
+  const [user, setUser] = useState<User | null>(getStoredUser);
+
+  // Store dashboard data received from the backend API.
+  const [summary, setSummary] = useState<DashboardSummary | null>(null);
+  const [recentOrders, setRecentOrders] = useState<RecentOrder[]>([]);
+  const [recentStockMovements, setRecentStockMovements] = useState<
+    RecentStockMovement[]
+  >([]);
+  const [monthlySales, setMonthlySales] = useState<MonthlySale[]>([]);
+  const [lowStockProducts, setLowStockProducts] = useState<
+    LowStockProduct[]
+  >([]);
+
+  // Track loading and API errors.
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  // Called after successful login.
+  const handleLoginSuccess = () => {
+    setUser(getStoredUser());
+    setIsAuthenticated(true);
+  };
+
+  // Remove the session and return to the login page.
+  const handleLogout = () => {
+    localStorage.removeItem("token");
+    localStorage.removeItem("user");
+
+    setUser(null);
+    setIsAuthenticated(false);
+
+    setSummary(null);
+    setRecentOrders([]);
+    setRecentStockMovements([]);
+    setMonthlySales([]);
+    setLowStockProducts([]);
+    setError(null);
+  };
+
+  // Fetch dashboard data only when the user is authenticated.
+  useEffect(() => {
+    if (!isAuthenticated) {
+      
+      return;
+    }
+
+    const fetchDashboardData = async () => {
+      try {
+        setLoading(true);
+        setError(null);
+
+        // Fetch all five dashboard endpoints simultaneously.
+        const [
+          summaryData,
+          ordersData,
+          movementsData,
+          salesData,
+          lowStockData,
+        ] = await Promise.all([
+          getDashboardSummary(),
+          getRecentOrders(),
+          getRecentStockMovements(),
+          getMonthlySales(),
+          getLowStockProducts(),
+        ]);
+
+        // Save the API responses in React state.
+        setSummary(summaryData);
+        setRecentOrders(ordersData);
+        setRecentStockMovements(movementsData);
+        setMonthlySales(salesData);
+        setLowStockProducts(lowStockData);
+      } catch (err) {
+        console.error("Dashboard API error:", err);
+
+        // An expired or invalid JWT requires a fresh login.
+        if (axios.isAxiosError(err) && err.response?.status === 401) {
+          handleLogout();
+          return;
+        }
+
+        setError("Unable to load dashboard data. Please try again.");
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchDashboardData();
+  }, [isAuthenticated]);
+
+  // Show the login page when no session exists.
+  if (!isAuthenticated) {
+    return <Login onLoginSuccess={handleLoginSuccess} />;
+  }
+
+  // Dashboard statistics using real backend data.
+  const stats = [
+    {
+      title: "Total Products",
+      value: summary?.totalProducts ?? 0,
+      description: "Products in your inventory",
+      icon: Package,
+      iconStyle: "bg-blue-100 text-blue-600",
+    },
+    {
+      title: "Total Orders",
+      value: summary?.totalOrders ?? 0,
+      description: `${summary?.pendingOrders ?? 0} pending orders`,
+      icon: ShoppingCart,
+      iconStyle: "bg-purple-100 text-purple-600",
+    },
+    {
+      title: "Total Customers",
+      value: summary?.totalCustomers ?? 0,
+      description: "Registered customers",
+      icon: Users,
+      iconStyle: "bg-emerald-100 text-emerald-600",
+    },
+    {
+      title: "Low Stock Items",
+      value: summary?.lowStockProducts ?? 0,
+      description: "Products needing attention",
+      icon: AlertTriangle,
+      iconStyle: "bg-amber-100 text-amber-600",
+    },
+  ];
+
+  // Find the highest monthly sales value for the chart.
+  const highestMonthlySales = Math.max(
+    ...monthlySales.map((sale) => Number(sale.totalSales)),
+    0,
+  );
+
+  const displayName = user?.name || "User";
+  const displayRole = user?.role
+    ? formatStatus(user.role)
+    : "User";
+  const userInitial = displayName.charAt(0).toUpperCase();
+
   return (
     <div className="min-h-screen bg-slate-100 text-slate-800 md:flex">
-
       {/* Sidebar containing the StockFlow logo and navigation links. */}
       <aside className="w-full shrink-0 bg-slate-900 p-6 text-white md:min-h-screen md:w-64">
         <h1 className="mb-10 text-2xl font-bold tracking-tight">
@@ -167,9 +298,7 @@ function App() {
 
         {/* Sidebar footer. */}
         <div className="mt-12 rounded-xl bg-slate-800 p-4">
-          <p className="text-sm font-semibold text-white">
-            StockFlow Pro
-          </p>
+          <p className="text-sm font-semibold text-white">StockFlow Pro</p>
           <p className="mt-1 text-xs leading-5 text-slate-400">
             Manage your inventory and orders in one place.
           </p>
@@ -178,19 +307,16 @@ function App() {
 
       {/* Main dashboard content. */}
       <main className="min-w-0 flex-1 p-5 md:p-8">
-
         {/* Top header with page title, search and user information. */}
         <header className="mb-8 flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h2 className="text-2xl font-bold text-slate-900">
-              Dashboard
-            </h2>
+            <h2 className="text-2xl font-bold text-slate-900">Dashboard</h2>
             <p className="mt-1 text-sm text-slate-500">
               Welcome back! Here's what's happening with your business.
             </p>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <div className="hidden items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 sm:flex">
               <Search size={17} className="text-slate-400" />
               <input
@@ -209,26 +335,50 @@ function App() {
               <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-red-500" />
             </button>
 
+            {/* Logged-in user information and logout button. */}
             <div className="flex items-center gap-3 rounded-lg bg-white p-2 shadow-sm">
               <div className="flex h-9 w-9 items-center justify-center rounded-full bg-blue-100 text-sm font-bold text-blue-700">
-                A
+                {userInitial}
               </div>
+
               <div className="hidden sm:block">
                 <p className="text-sm font-semibold text-slate-800">
-                  Admin User
+                  {displayName}
                 </p>
-                <p className="text-xs text-slate-500">Administrator</p>
+                <p className="text-xs text-slate-500">{displayRole}</p>
               </div>
+
+              <button
+                type="button"
+                onClick={handleLogout}
+                aria-label="Log out"
+                title="Log out"
+                className="rounded-lg p-2 text-slate-500 transition hover:bg-red-50 hover:text-red-600"
+              >
+                <LogOut size={19} />
+              </button>
             </div>
           </div>
         </header>
+
+        {/* Display API loading and error messages. */}
+        {loading && (
+          <div className="mb-6 flex items-center gap-3 rounded-xl border border-blue-100 bg-blue-50 p-4 text-sm text-blue-700">
+            <RefreshCw size={18} className="animate-spin" />
+            Loading dashboard data...
+          </div>
+        )}
+
+        {error && (
+          <div className="mb-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+            {error}
+          </div>
+        )}
 
         {/* Dashboard statistics cards. */}
         <section className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
           {stats.map((stat) => {
             const Icon = stat.icon;
-            const TrendIcon =
-              stat.trend === "up" ? TrendingUp : TrendingDown;
 
             return (
               <div
@@ -246,25 +396,42 @@ function App() {
                 </div>
 
                 <p className="my-4 text-3xl font-bold tracking-tight text-slate-900">
-                  {stat.value}
+                  {Number(stat.value).toLocaleString("en-GB")}
                 </p>
 
-                <div className="flex items-center gap-1.5">
-                  <TrendIcon
-                    size={15}
-                    className={
-                      stat.trend === "up"
-                        ? "text-emerald-600"
-                        : "text-amber-600"
-                    }
-                  />
-                  <p className="text-xs font-medium text-slate-500">
-                    {stat.change}
-                  </p>
-                </div>
+                <p className="text-xs font-medium text-slate-500">
+                  {stat.description}
+                </p>
               </div>
             );
           })}
+        </section>
+
+        {/* Additional financial summary cards. */}
+        <section className="mt-5 grid gap-5 sm:grid-cols-2">
+          <div className="flex items-center gap-4 rounded-xl border border-slate-200/70 bg-white p-5 shadow-sm">
+            <div className="rounded-lg bg-indigo-100 p-3 text-indigo-600">
+              <Wallet size={23} />
+            </div>
+            <div>
+              <p className="text-sm text-slate-500">Inventory Value</p>
+              <p className="mt-1 text-2xl font-bold text-slate-900">
+                {formatCurrency(summary?.inventoryValue ?? 0)}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-4 rounded-xl border border-slate-200/70 bg-white p-5 shadow-sm">
+            <div className="rounded-lg bg-emerald-100 p-3 text-emerald-600">
+              <TrendingUp size={23} />
+            </div>
+            <div>
+              <p className="text-sm text-slate-500">Completed Sales</p>
+              <p className="mt-1 text-2xl font-bold text-slate-900">
+                {formatCurrency(summary?.completedSales ?? 0)}
+              </p>
+            </div>
+          </div>
         </section>
 
         {/* Recent orders table. */}
@@ -300,37 +467,48 @@ function App() {
               </thead>
 
               <tbody className="divide-y divide-slate-100">
-                {recentOrders.map((order) => (
-                  <tr
-                    key={order.id}
-                    className="transition hover:bg-slate-50"
-                  >
-                    <td className="px-5 py-4 text-sm font-semibold text-blue-600">
-                      {order.id}
-                    </td>
-                    <td className="px-5 py-4 text-sm font-medium text-slate-800">
-                      {order.customer}
-                    </td>
-                    <td className="px-5 py-4 text-sm text-slate-500">
-                      {order.date}
-                    </td>
-                    <td className="px-5 py-4 text-sm font-semibold text-slate-800">
-                      {order.amount}
-                    </td>
-                    <td className="px-5 py-4">
-                      <StatusBadge status={order.status} />
-                    </td>
-                    <td className="px-5 py-4">
-                      <button
-                        type="button"
-                        aria-label={`More options for ${order.id}`}
-                        className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-                      >
-                        <MoreHorizontal size={19} />
-                      </button>
+                {!loading && recentOrders.length === 0 ? (
+                  <tr>
+                    <td
+                      colSpan={6}
+                      className="px-5 py-8 text-center text-sm text-slate-500"
+                    >
+                      No orders found.
                     </td>
                   </tr>
-                ))}
+                ) : (
+                  recentOrders.map((order) => (
+                    <tr
+                      key={order.id}
+                      className="transition hover:bg-slate-50"
+                    >
+                      <td className="px-5 py-4 text-sm font-semibold text-blue-600">
+                        {order.order_number}
+                      </td>
+                      <td className="px-5 py-4 text-sm font-medium text-slate-800">
+                        {order.customer_name || "Walk-in Customer"}
+                      </td>
+                      <td className="px-5 py-4 text-sm text-slate-500">
+                        {formatDate(order.created_at)}
+                      </td>
+                      <td className="px-5 py-4 text-sm font-semibold text-slate-800">
+                        {formatCurrency(order.total_amount)}
+                      </td>
+                      <td className="px-5 py-4">
+                        <StatusBadge status={order.status} />
+                      </td>
+                      <td className="px-5 py-4">
+                        <button
+                          type="button"
+                          aria-label={`More options for ${order.order_number}`}
+                          className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                        >
+                          <MoreHorizontal size={19} />
+                        </button>
+                      </td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           </div>
@@ -372,32 +550,153 @@ function App() {
               </thead>
 
               <tbody className="divide-y divide-slate-100">
-                {lowStockProducts.map((product) => (
-                  <tr
-                    key={product.sku}
-                    className="transition hover:bg-slate-50"
-                  >
-                    <td className="px-5 py-4 text-sm font-semibold text-slate-800">
-                      {product.name}
-                    </td>
-                    <td className="px-5 py-4 text-sm text-slate-500">
-                      {product.sku}
-                    </td>
-                    <td className="px-5 py-4 text-sm font-bold text-red-600">
-                      {product.stock} units
-                    </td>
-                    <td className="px-5 py-4 text-sm text-slate-500">
-                      {product.threshold} units
-                    </td>
-                    <td className="px-5 py-4">
-                      <span className="rounded-full bg-red-100 px-3 py-1 text-xs font-semibold text-red-700">
-                        Low Stock
-                      </span>
+                {!loading && lowStockProducts.length === 0 ? (
+                  <tr>
+                    <td
+                      colSpan={5}
+                      className="px-5 py-8 text-center text-sm text-slate-500"
+                    >
+                      No low-stock products found.
                     </td>
                   </tr>
-                ))}
+                ) : (
+                  lowStockProducts.map((product) => (
+                    <tr
+                      key={product.id}
+                      className="transition hover:bg-slate-50"
+                    >
+                      <td className="px-5 py-4 text-sm font-semibold text-slate-800">
+                        {product.name}
+                        {product.category_name && (
+                          <span className="mt-1 block text-xs font-normal text-slate-400">
+                            {product.category_name}
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-5 py-4 text-sm text-slate-500">
+                        {product.sku}
+                      </td>
+                      <td className="px-5 py-4 text-sm font-bold text-red-600">
+                        {product.quantity} units
+                      </td>
+                      <td className="px-5 py-4 text-sm text-slate-500">
+                        {product.low_stock_threshold} units
+                      </td>
+                      <td className="px-5 py-4">
+                        <span className="rounded-full bg-red-100 px-3 py-1 text-xs font-semibold text-red-700">
+                          Low Stock
+                        </span>
+                      </td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
+          </div>
+        </section>
+
+        {/* Monthly sales section. */}
+        <section className="mt-8 rounded-xl border border-slate-200/70 bg-white p-5 shadow-sm">
+          <div className="mb-6">
+            <h3 className="font-bold text-slate-900">Monthly Sales</h3>
+            <p className="mt-1 text-xs text-slate-500">
+              Completed sales over the last six months
+            </p>
+          </div>
+
+          {monthlySales.length === 0 && !loading ? (
+            <p className="py-6 text-center text-sm text-slate-500">
+              No monthly sales data available.
+            </p>
+          ) : (
+            <div className="space-y-5">
+              {monthlySales.map((sale, index) => {
+                const salesValue = Number(sale.totalSales);
+                const percentage =
+                  highestMonthlySales > 0
+                    ? (salesValue / highestMonthlySales) * 100
+                    : 0;
+
+                return (
+                  <div key={`${sale.month}-${index}`}>
+                    <div className="mb-2 flex items-center justify-between gap-3 text-sm">
+                      <span className="font-medium text-slate-600">
+                        {sale.month}
+                      </span>
+                      <span className="font-semibold text-slate-900">
+                        {formatCurrency(salesValue)}
+                      </span>
+                    </div>
+
+                    <div className="h-3 overflow-hidden rounded-full bg-slate-100">
+                      <div
+                        className="h-full rounded-full bg-blue-600 transition-all"
+                        style={{ width: `${percentage}%` }}
+                      />
+                    </div>
+
+                    <p className="mt-1 text-xs text-slate-400">
+                      {sale.totalOrders} orders
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+
+        {/* Recent stock movements section. */}
+        <section className="mt-8 overflow-hidden rounded-xl border border-slate-200/70 bg-white shadow-sm">
+          <div className="border-b border-slate-100 p-5">
+            <div className="flex items-center gap-2">
+              <Activity size={19} className="text-blue-600" />
+              <h3 className="font-bold text-slate-900">
+                Recent Stock Movements
+              </h3>
+            </div>
+            <p className="mt-1 text-xs text-slate-500">
+              Latest inventory changes
+            </p>
+          </div>
+
+          <div className="divide-y divide-slate-100">
+            {!loading && recentStockMovements.length === 0 ? (
+              <p className="px-5 py-8 text-center text-sm text-slate-500">
+                No stock movements found.
+              </p>
+            ) : (
+              recentStockMovements.map((movement) => (
+                <div
+                  key={movement.id}
+                  className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 transition hover:bg-slate-50"
+                >
+                  <div>
+                    <p className="text-sm font-semibold text-slate-800">
+                      {movement.product_name}
+                    </p>
+                    <p className="mt-1 text-xs text-slate-500">
+                      {movement.sku} ·{" "}
+                      {movement.movement_type.replaceAll("_", " ")}
+                    </p>
+                    <p className="mt-1 text-xs text-slate-400">
+                      {movement.reason || "No reason provided"} ·{" "}
+                      {formatDate(movement.created_at)}
+                    </p>
+                  </div>
+
+                  <span
+                    className={`text-sm font-bold ${
+                      movement.quantity_change > 0
+                        ? "text-emerald-600"
+                        : "text-red-600"
+                    }`}
+                  >
+                    {movement.quantity_change > 0 ? "+" : ""}
+                    {movement.quantity_change} units
+                  </span>
+                </div>
+              ))
+            )}
           </div>
         </section>
 
@@ -411,3 +710,4 @@ function App() {
 }
 
 export default App;
+
