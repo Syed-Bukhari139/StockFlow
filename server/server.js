@@ -14,6 +14,9 @@ app.use("/api/auth", require("./routes/auth"));
 
 // Register protected product management routes
 app.use("/api/products", require("./routes/products"));
+
+// Category management routes
+app.use("/api/categories", require("./routes/categories"));
 app.use("/api/stock", require("./routes/stock"));
 app.use("/api/customers", require("./routes/customers"));
 
