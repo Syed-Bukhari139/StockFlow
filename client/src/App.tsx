@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 
 import Login from "./pages/Login";
+import Products from "./pages/Products";
 
 import {
   getDashboardSummary,
@@ -124,6 +125,8 @@ function App() {
 
   // Store the logged-in user's information.
   const [user, setUser] = useState<User | null>(getStoredUser);
+  // Track which page is currently selected in the sidebar.
+  const [activePage, setActivePage] = useState("Dashboard");
 
   // Store dashboard data received from the backend API.
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
@@ -273,29 +276,29 @@ function App() {
         <p className="mb-3 px-4 text-xs font-semibold uppercase tracking-wider text-slate-500">
           Main Menu
         </p>
+       
+       <nav className="space-y-2">
+        {navigation.map((item) => {
+          const Icon = item.icon;
+          const isActive = item.title === activePage;
 
-        <nav className="space-y-2">
-          {navigation.map((item) => {
-            const Icon = item.icon;
-            const isActive = item.title === "Dashboard";
-
-            return (
-              <a
-                key={item.title}
-                href="#"
-                className={`flex items-center gap-3 rounded-lg px-4 py-3 text-sm font-medium transition ${
-                  isActive
-                    ? "bg-blue-600 text-white shadow-lg shadow-blue-900/20"
-                    : "text-slate-300 hover:bg-slate-800 hover:text-white"
-                }`}
-              >
-                <Icon size={19} />
-                <span>{item.title}</span>
-              </a>
-            );
-          })}
+          return (
+           <button
+            key={item.title}
+            type="button"
+            onClick={() => setActivePage(item.title)}
+            className={`flex w-full items-center gap-3 rounded-lg px-4 py-3 text-left text-sm font-medium transition ${
+             isActive
+               ? "bg-blue-600 text-white shadow-lg shadow-blue-900/20"
+               : "text-slate-400 hover:bg-slate-800 hover:text-white"
+            }`}
+           >
+            <Icon size={19} />
+            {item.title}
+           </button>
+          );
+         })}
         </nav>
-
         {/* Sidebar footer. */}
         <div className="mt-12 rounded-xl bg-slate-800 p-4">
           <p className="text-sm font-semibold text-white">StockFlow Pro</p>
@@ -307,6 +310,10 @@ function App() {
 
       {/* Main dashboard content. */}
       <main className="min-w-0 flex-1 p-5 md:p-8">
+        {activePage === "Products" ? (
+          <Products userRole={user?.role ?? "staff"} />
+      ) : (
+        <>
         {/* Top header with page title, search and user information. */}
         <header className="mb-8 flex flex-wrap items-center justify-between gap-4">
           <div>
@@ -704,6 +711,8 @@ function App() {
         <footer className="mt-8 pb-4 text-center text-xs text-slate-400">
           StockFlow Inventory Management Platform
         </footer>
+        </>
+    )}
       </main>
     </div>
   );
