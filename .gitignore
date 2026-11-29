@@ -23,3 +23,7 @@ Thumbs.db
 
 # Editor
 .vscode/
+
+# Test backups
+server/tests/*.backup.js
+server/tests/*.back.js
