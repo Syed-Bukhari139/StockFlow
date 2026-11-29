@@ -276,7 +276,8 @@ function App() {
         <p className="mb-3 px-4 text-xs font-semibold uppercase tracking-wider text-slate-500">
           Main Menu
         </p>
-
+       
+       <nav className="space-y-2">
         {navigation.map((item) => {
           const Icon = item.icon;
           const isActive = item.title === activePage;
@@ -297,7 +298,7 @@ function App() {
            </button>
           );
          })}
-
+        </nav>
         {/* Sidebar footer. */}
         <div className="mt-12 rounded-xl bg-slate-800 p-4">
           <p className="text-sm font-semibold text-white">StockFlow Pro</p>
