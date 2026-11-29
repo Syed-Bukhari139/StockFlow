@@ -2,6 +2,8 @@ const express = require("express");
 const app = express();
 require("dotenv").config();
 const pool = require("./config/db");
+
+app.locals.dbPool = pool;
 const authMiddleware = require("./middleware/authMiddleware");
 const authorizeRoles = require("./middleware/authorizeRoles");
 
@@ -103,7 +105,11 @@ app.get("/api/db-test", async (req, res) => {
   }
 });
 
-app.listen(PORT, () => {
-  console.log(`StockFlow server is running on port ${PORT}`);
-});
+if (require.main === module) {
+  app.listen(PORT, () => {
+    console.log(`StockFlow server is running on port ${PORT}`);
+  });
+}
+
+module.exports = app;
 
