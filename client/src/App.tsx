@@ -25,6 +25,7 @@ import Login from "./pages/Login";
 import Products from "./pages/Products";
 import StockManagement from "./pages/StockManagement";
 import Customers from "./pages/Customers";
+import Orders from "./pages/Orders";
 
 import {
   getDashboardSummary,
@@ -318,6 +319,8 @@ function App() {
         <StockManagement userRole={user?.role ?? "staff"} />
       ) : activePage === "Customers" ? (
         <Customers userRole={user?.role ?? "staff"} />
+      ) : activePage === "Orders" ? (
+        <Orders />
       ) : (
         <>
         {/* Top header with page title, search and user information. */}
