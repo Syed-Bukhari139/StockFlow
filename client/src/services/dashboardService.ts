@@ -50,32 +50,33 @@ export interface LowStockProduct {
 }
 
 // Fetch dashboard summary
-export const getDashboardSummary = async () => {
-  const response = await api.get("/dashboard/summary");
+export const getDashboardSummary = async (signal?: AbortSignal) => {
+  const response = await api.get("/dashboard/summary", { signal });
   return response.data.summary as DashboardSummary;
 };
 
 // Fetch the five most recent orders
-export const getRecentOrders = async () => {
-  const response = await api.get("/dashboard/recent-orders");
+export const getRecentOrders = async (signal?: AbortSignal) => {
+  const response = await api.get("/dashboard/recent-orders", { signal });
   return response.data.orders as RecentOrder[];
 };
 
 // Fetch the ten most recent stock movements
-export const getRecentStockMovements = async () => {
-  const response = await api.get("/dashboard/recent-stock-movements");
+export const getRecentStockMovements = async (signal?: AbortSignal) => {
+  const response = await api.get("/dashboard/recent-stock-movements", {
+    signal,
+  });
   return response.data.movements as RecentStockMovement[];
 };
 
 // Fetch monthly sales for the last six months
-export const getMonthlySales = async () => {
-  const response = await api.get("/dashboard/monthly-sales");
+export const getMonthlySales = async (signal?: AbortSignal) => {
+  const response = await api.get("/dashboard/monthly-sales", { signal });
   return response.data.monthlySales as MonthlySale[];
 };
 
 // Fetch products that are running low on stock
-export const getLowStockProducts = async () => {
-  const response = await api.get("/dashboard/low-stock-products");
+export const getLowStockProducts = async (signal?: AbortSignal) => {
+  const response = await api.get("/dashboard/low-stock-products", { signal });
   return response.data.products as LowStockProduct[];
 };
-
