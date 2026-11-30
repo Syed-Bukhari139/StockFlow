@@ -27,6 +27,7 @@ Thumbs.db
 # Test backups
 server/tests/*.backup.js
 server/tests/*.back.js
+
 # Environment variables
 .env
 .env.*
