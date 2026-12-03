@@ -49,6 +49,8 @@ export default function Orders() {
   const [statusFilter, setStatusFilter] = useState<
   OrderStatus | "all"
   >("all");
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -343,19 +345,32 @@ const handleCreateOrder = async () => {
     };
   }, []);
 
-  // Filter orders by search term and selected status
+  // Filter orders by search term, status and date range
   const filteredOrders = orders.filter((order) => {
     const searchTerm = search.toLowerCase();
 
     const matchesSearch =
-    order.order_number.toLowerCase().includes(searchTerm) ||
-    order.customer_name?.toLowerCase().includes(searchTerm) ||
-    order.status.toLowerCase().includes(searchTerm);
+      order.order_number.toLowerCase().includes(searchTerm) ||
+      order.customer_name?.toLowerCase().includes(searchTerm) ||
+      order.status.toLowerCase().includes(searchTerm);
 
     const matchesStatus =
-    statusFilter === "all" || order.status === statusFilter;
+      statusFilter === "all" || order.status === statusFilter;
 
-  return matchesSearch && matchesStatus;
+    const orderDate = order.created_at.slice(0, 10);
+
+    const matchesStartDate =
+      !startDate || orderDate >= startDate;
+
+    const matchesEndDate =
+      !endDate || orderDate <= endDate;
+
+    return (
+      matchesSearch &&
+      matchesStatus &&
+      matchesStartDate &&
+      matchesEndDate
+    );
   });
 
   // Calculate order statistics
@@ -941,6 +956,21 @@ const formattedOrderTotal = new Intl.NumberFormat("en-GB", {
       <option value="completed">Completed</option>
       <option value="cancelled">Cancelled</option>
     </select>
+    <input
+      type="date"
+      value={startDate}
+      onChange={(event) => setStartDate(event.target.value)}
+      aria-label="Start date"
+      className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-600 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 sm:max-w-[180px]"
+    />
+
+    <input
+      type="date"
+      value={endDate}
+      onChange={(event) => setEndDate(event.target.value)}
+      aria-label="End date"
+      className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-600 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 sm:max-w-[180px]"
+    />
   </div>
 </div>
 
@@ -951,16 +981,16 @@ const formattedOrderTotal = new Intl.NumberFormat("en-GB", {
           </div>
         ) : filteredOrders.length === 0 ? (
           <div className="p-12 text-center">
-            {search || statusFilter !== "all" ? (
+            {search || statusFilter !== "all" || startDate || endDate ? (
               <Search size={36} className="mx-auto text-slate-300" />
             ) : (
               <ShoppingCart size={36} className="mx-auto text-slate-300" />
             )}
 
             <h3 className="mt-4 font-semibold text-slate-900">
-              {search || statusFilter !== "all"
-  ? "No orders found"
-  : "No orders yet"}
+              {search || statusFilter !== "all" || startDate || endDate
+               ? "No orders found"
+               : "No orders yet"}
             </h3>
 
             <p className="mt-2 text-sm text-slate-500">
