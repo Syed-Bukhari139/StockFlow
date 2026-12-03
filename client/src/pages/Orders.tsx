@@ -17,6 +17,8 @@ import {
   getOrders,
   getOrderById,
   createOrder,
+  updateOrderStatus,
+  cancelOrder,
   type Order,
   type OrderStatus,
   type OrderDetails,
@@ -66,6 +68,9 @@ const [selectedOrder, setSelectedOrder] = useState<OrderDetails | null>(null);
 const [selectedOrderItems, setSelectedOrderItems] = useState<OrderItem[]>([]);
 const [loadingDetails, setLoadingDetails] = useState(false);
 const [detailsError, setDetailsError] = useState("");
+
+const [updatingStatus, setUpdatingStatus] = useState(false);
+const [cancellingOrder, setCancellingOrder] = useState(false);
   
 
   // Fetch orders from the backend
@@ -112,6 +117,60 @@ const openOrderDetails = async (orderId: number) => {
     setLoadingDetails(false);
   }
 };
+
+// Update order status
+const handleUpdateStatus = async (
+  orderId: number,
+  status: "processing" | "completed",
+) => {
+  try {
+    setUpdatingStatus(true);
+    setDetailsError("");
+
+    await updateOrderStatus(orderId, status);
+
+    await loadOrders();
+    await openOrderDetails(orderId);
+  } catch (err) {
+    if (axios.isAxiosError(err)) {
+      setDetailsError(
+        err.response?.data?.message || "Failed to update order status.",
+      );
+    } else {
+      setDetailsError("An unexpected error occurred.");
+    }
+  } finally {
+    setUpdatingStatus(false);
+  }
+};
+
+// Cancel an order
+const handleCancelOrder = async (orderId: number) => {
+  if (!window.confirm("Are you sure you want to cancel this order?")) {
+    return;
+  }
+
+  try {
+    setCancellingOrder(true);
+    setDetailsError("");
+
+    await cancelOrder(orderId);
+
+    await loadOrders();
+    await openOrderDetails(orderId);
+  } catch (err) {
+    if (axios.isAxiosError(err)) {
+      setDetailsError(
+        err.response?.data?.message || "Failed to cancel order.",
+      );
+    } else {
+      setDetailsError("An unexpected error occurred.");
+    }
+  } finally {
+    setCancellingOrder(false);
+  }
+};
+
 
   // Load customers and products for the create order form
 const openCreateForm = async () => {
@@ -702,6 +761,73 @@ const formattedOrderTotal = new Intl.NumberFormat("en-GB", {
               {formatCurrency(selectedOrder.total_amount)}
             </p>
           </div>
+
+          {(selectedOrder.status === "pending" ||
+            selectedOrder.status === "processing") && (
+            <div className="border-t border-slate-100 pt-5">
+              <p className="mb-3 text-sm font-semibold text-slate-700">
+                Order Actions
+              </p>
+
+              <div className="flex flex-col gap-3 sm:flex-row sm:justify-end">
+                {selectedOrder.status === "pending" && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void handleUpdateStatus(selectedOrder.id, "processing")
+                    }
+                    disabled={updatingStatus || cancellingOrder}
+                    className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {updatingStatus ? (
+                      <>
+                        <Loader2 size={17} className="animate-spin" />
+                        Updating...
+                      </>
+                    ) : (
+                      "Mark as Processing"
+                    )}
+                  </button>
+                )}
+
+                {selectedOrder.status === "processing" && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void handleUpdateStatus(selectedOrder.id, "completed")
+                    }
+                    disabled={updatingStatus || cancellingOrder}
+                    className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {updatingStatus ? (
+                      <>
+                        <Loader2 size={17} className="animate-spin" />
+                        Updating...
+                      </>
+                    ) : (
+                      "Mark as Completed"
+                    )}
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => void handleCancelOrder(selectedOrder.id)}
+                  disabled={updatingStatus || cancellingOrder}
+                  className="inline-flex items-center justify-center gap-2 rounded-xl border border-red-200 px-5 py-3 text-sm font-semibold text-red-600 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {cancellingOrder ? (
+                    <>
+                      <Loader2 size={17} className="animate-spin" />
+                      Cancelling...
+                    </>
+                  ) : (
+                    "Cancel Order"
+                  )}
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       )}
     </div>
@@ -921,4 +1047,6 @@ const formattedOrderTotal = new Intl.NumberFormat("en-GB", {
     </div>
   );
 }
+
+
 
