@@ -1,5 +1,13 @@
 import { useState, type FormEvent } from "react";
-import { LockKeyhole, Mail, Package, Eye, EyeOff } from "lucide-react";
+import {
+  LockKeyhole,
+  Mail,
+  Package,
+  Eye,
+  EyeOff,
+  Building2,
+  UserRound,
+} from "lucide-react";
 import api from "../api/axios";
 
 interface LoginProps {
@@ -7,13 +15,26 @@ interface LoginProps {
 }
 
 function Login({ onLoginSuccess }: LoginProps) {
+  const [isRegistering, setIsRegistering] = useState(false);
+
+  const [companyName, setCompanyName] = useState("");
+  const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  // Handle login form submission
+  // Switch between login and registration forms
+  const handleModeChange = () => {
+    setIsRegistering(!isRegistering);
+    setError("");
+    setPassword("");
+    setShowPassword(false);
+  };
+
+  // Handle login and registration form submission
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
@@ -21,10 +42,23 @@ function Login({ onLoginSuccess }: LoginProps) {
     setLoading(true);
 
     try {
-      const response = await api.post("/auth/login", {
-        email,
-        password,
-      });
+      const endpoint = isRegistering
+        ? "/auth/register"
+        : "/auth/login";
+
+      const payload = isRegistering
+        ? {
+            companyName,
+            name,
+            email,
+            password,
+          }
+        : {
+            email,
+            password,
+          };
+
+      const response = await api.post(endpoint, payload);
 
       // Save JWT token so protected API requests can use it
       localStorage.setItem("token", response.data.token);
@@ -40,7 +74,12 @@ function Login({ onLoginSuccess }: LoginProps) {
               ?.data?.message
           : undefined;
 
-      setError(message || "Login failed. Please try again.");
+      setError(
+        message ||
+          (isRegistering
+            ? "Registration failed. Please try again."
+            : "Login failed. Please try again.")
+      );
     } finally {
       setLoading(false);
     }
@@ -64,19 +103,81 @@ function Login({ onLoginSuccess }: LoginProps) {
           </p>
         </div>
 
-        {/* Login heading */}
+        {/* Form heading */}
         <div className="mb-7">
           <h2 className="text-2xl font-semibold text-slate-800">
-            Welcome back
+            {isRegistering ? "Create your account" : "Welcome back"}
           </h2>
 
           <p className="mt-2 text-sm text-slate-500">
-            Sign in to access your StockFlow dashboard.
+            {isRegistering
+              ? "Set up your company and start managing your inventory."
+              : "Sign in to access your StockFlow dashboard."}
           </p>
         </div>
 
-        {/* Login form */}
+        {/* Login and registration form */}
         <form onSubmit={handleSubmit} className="space-y-5">
+          {/* Company name - registration only */}
+          {isRegistering && (
+            <div>
+              <label
+                htmlFor="companyName"
+                className="mb-2 block text-sm font-medium text-slate-700"
+              >
+                Company name
+              </label>
+
+              <div className="relative">
+                <Building2
+                  size={18}
+                  className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                />
+
+                <input
+                  id="companyName"
+                  type="text"
+                  value={companyName}
+                  onChange={(event) => setCompanyName(event.target.value)}
+                  placeholder="Enter your company name"
+                  autoComplete="organization"
+                  required
+                  className="w-full rounded-lg border border-slate-300 py-3 pl-10 pr-4 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                />
+              </div>
+            </div>
+          )}
+
+          {/* Name - registration only */}
+          {isRegistering && (
+            <div>
+              <label
+                htmlFor="name"
+                className="mb-2 block text-sm font-medium text-slate-700"
+              >
+                Your name
+              </label>
+
+              <div className="relative">
+                <UserRound
+                  size={18}
+                  className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                />
+
+                <input
+                  id="name"
+                  type="text"
+                  value={name}
+                  onChange={(event) => setName(event.target.value)}
+                  placeholder="Enter your full name"
+                  autoComplete="name"
+                  required
+                  className="w-full rounded-lg border border-slate-300 py-3 pl-10 pr-4 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                />
+              </div>
+            </div>
+          )}
+
           {/* Email field */}
           <div>
             <label
@@ -126,7 +227,10 @@ function Login({ onLoginSuccess }: LoginProps) {
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
                 placeholder="Enter your password"
-                autoComplete="current-password"
+                autoComplete={
+                  isRegistering ? "new-password" : "current-password"
+                }
+                minLength={isRegistering ? 8 : undefined}
                 required
                 className="w-full rounded-lg border border-slate-300 py-3 pl-10 pr-12 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
               />
@@ -140,6 +244,12 @@ function Login({ onLoginSuccess }: LoginProps) {
                 {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
               </button>
             </div>
+
+            {isRegistering && (
+              <p className="mt-2 text-xs text-slate-500">
+                Password must contain at least 8 characters.
+              </p>
+            )}
           </div>
 
           {/* Error message */}
@@ -158,9 +268,34 @@ function Login({ onLoginSuccess }: LoginProps) {
             disabled={loading}
             className="w-full rounded-lg bg-blue-600 py-3 font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {loading ? "Signing in..." : "Sign in"}
+            {loading
+              ? isRegistering
+                ? "Creating account..."
+                : "Signing in..."
+              : isRegistering
+                ? "Create account"
+                : "Sign in"}
           </button>
         </form>
+
+        {/* Switch between login and registration */}
+        <div className="mt-7 text-center">
+          <p className="text-sm text-slate-500">
+            {isRegistering
+              ? "Already have an account?"
+              : "New to StockFlow?"}
+
+            {" "}
+
+            <button
+              type="button"
+              onClick={handleModeChange}
+              className="font-semibold text-blue-600 transition hover:text-blue-700"
+            >
+              {isRegistering ? "Sign in" : "Create an account"}
+            </button>
+          </p>
+        </div>
 
         <p className="mt-8 text-center text-xs text-slate-400">
           Secure inventory management for your business.
@@ -171,4 +306,3 @@ function Login({ onLoginSuccess }: LoginProps) {
 }
 
 export default Login;
-
